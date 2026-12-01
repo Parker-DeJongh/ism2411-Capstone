@@ -1,11 +1,11 @@
 import pandas as pd
 
 df = pd.read_csv("data/capstone_retail.csv")
-print(df.shape)
-print(df.head())
-df.info()
-print(df.isnull().sum())
-print(df.describe())
+# print(df.shape)
+# print(df.head())
+# df.info()
+# print(df.isnull().sum())
+# print(df.describe())
 
 # Dirty Data Observations
 # The dataset has 5,000 rows and 6 columns.
@@ -17,27 +17,37 @@ print(df.describe())
 # Order Date is being stored as a text, needs to be converted to a datetime data type.
 # Quantity Sold ranges from 0 to 9999. This max seems to be an outlier and should get looked at.
 
+#This shows me a count of all the different values in the product category column.
 print(df["Product Category"].value_counts())
 
+#This gets rid of spaces and make all the capitilization the same. I can group most of the values together and see which ones are mispelled.
 df["Product Category"] = df["Product Category"].str.strip().str.title()
 
+# I can see which values are mispelled now.
 print(df["Product Category"].value_counts())
 
+# I can replace the mispelled values with the correct ones.
 df["Product Category"] = df["Product Category"].replace({
     "Electronix": "Electronics",
     "Furnitu Re": "Furniture"
 })
 
+# I can see that all the values are now correct.
 print(df["Product Category"].value_counts())
 
+# I can see how many values there in this column and can include the ones that are missing.
 print(df["Region"].value_counts(dropna=False))
 
+# Need to convert dates into actual dates.
 dates_check = pd.to_datetime(df["Order Date"], errors="coerce")
 
+# Find the missing dates.
 print("Missing dates in original data:", df["Order Date"].isna().sum())
 
+# Which dates are missing or can not be converted into a date.
 print("Missing or invalid dates:", dates_check.isna().sum())
 
+#Find which dates can not be converted and how many of each of those dates there are.
 print(df.loc[dates_check.isna() & df["Order Date"].notna(), "Order Date"].value_counts())
 
 dates_mixed_check = pd.to_datetime(
@@ -62,8 +72,8 @@ print(df["Unit Price"].value_counts().head(15))
 print(df["Unit Price"].str.contains(r"[^$0-9,.]", na=False).sum())
 
 unusual_prices = df.loc[
-    df["Unit Price"].str.contains(r"[^$0-9,.]", na=False),
-    "Unit Price"
+     df["Unit Price"].str.contains(r"[^$0-9,.]", na=False),
+ "Unit Price"
 ]
 
 print(unusual_prices.value_counts())
@@ -77,3 +87,83 @@ print("Missing quantities:", df["Quantity Sold"].isna().sum())
 print("Exact duplicate rows:", df.duplicated().sum())
 
 print(df[df.duplicated(keep=False)].head(10))
+
+# Clean Unit Price
+# Remove dollar signs and convert prices to numbers for calculations.
+df["Unit Price Clean"] = df["Unit Price"].str.replace("$", "", regex=False)
+df["Unit Price Clean"] = pd.to_numeric(df["Unit Price Clean"], errors="coerce")
+
+print(df["Unit Price Clean"].head())
+print(df["Unit Price Clean"].describe())
+
+print("Negative prices:", (df["Unit Price Clean"] < 0).sum())
+
+print(
+    df.loc[df["Unit Price Clean"] < 0, ["Unit Price", "Unit Price Clean"]]
+    .head(10)
+)
+
+print(
+    df.loc[df["Unit Price Clean"] < 0].head(10)
+)
+
+# Found 144 negative unit prices.
+# They appear across multiple categories and regions; the dataset does not
+# clearly identify whether they are returns or errors, so they need review.
+
+print(
+    df.loc[df["Unit Price Clean"] < 0, "Product Category"].value_counts()
+)
+
+# Found 144 negative unit prices across all product categories.
+# Furniture had the most (53), but the dataset does not identify these
+# as returns or errors, so their meaning is uncertain.
+
+print(
+    df.loc[
+        df["Unit Price Clean"].isna() & df["Unit Price"].notna(),
+        "Unit Price"
+    ].value_counts()
+)
+
+# Clean Unit Price
+# Remove dollar signs and commas so prices can be converted to numbers.
+df["Unit Price Clean"] = df["Unit Price"].str.replace("$", "", regex=False)
+df["Unit Price Clean"] = df["Unit Price Clean"].str.replace(",", "", regex=False)
+df["Unit Price Clean"] = pd.to_numeric(df["Unit Price Clean"], errors="coerce")
+
+print(df["Unit Price Clean"].describe())
+print("Prices still missing:", df["Unit Price Clean"].isna().sum())
+
+print("Negative prices:", (df["Unit Price Clean"] < 0).sum())
+
+# All 5,000 unit prices converted to numbers after removing dollar signs and commas.
+# Found 148 negative prices across multiple product categories.
+# Their meaning is unclear, so they need review before deciding how to handle them.
+
+print(df["Quantity Sold"].describe())
+print("Quantities equal to 9999:", (df["Quantity Sold"] == 9999).sum())
+print("Zero quantities:", (df["Quantity Sold"] == 0).sum())
+print("Negative quantities:", (df["Quantity Sold"] < 0).sum())
+print("Missing quantities:", df["Quantity Sold"].isna().sum())
+
+print(df.loc[df["Quantity Sold"] == 9999])
+
+# Found 3 rows with Quantity Sold = 9999.
+# This is far above the typical quantity (median 2), so it appears to be an
+# unusual value that needs review before analysis.
+
+print(df.loc[df["Quantity Sold"] == 0])
+
+# Found 24 rows with Quantity Sold = 0.
+# Their meaning is unclear; they may be incomplete or cancelled orders,
+# so review before deciding whether to include them in sales calculations.
+
+print("Exact duplicate rows:", df.duplicated().sum())
+print(df[df.duplicated(keep=False)].head(10))
+
+# Found 40 exact duplicate rows.
+# Removed exact duplicates to avoid counting identical records more than once.
+# Without an order ID, identical legitimate purchases cannot be distinguished.
+
+df = df.drop_duplicates()
