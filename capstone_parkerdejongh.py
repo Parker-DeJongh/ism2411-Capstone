@@ -167,3 +167,74 @@ print(df[df.duplicated(keep=False)].head(10))
 # Without an order ID, identical legitimate purchases cannot be distinguished.
 
 df = df.drop_duplicates()
+
+# Check the data after removing duplicates.
+print("Rows after removing duplicates:", len(df))
+
+print("Missing values after removing duplicates:")
+print(df.isnull().sum())
+
+# Check how missing values overlap.
+print("Rows missing both region and quantity:",
+      df["Region"].isna().mul(df["Quantity Sold"].isna()).sum())
+
+print("Rows missing quantity but have a region:",
+      df.loc[df["Quantity Sold"].isna() & df["Region"].notna()].shape[0])
+
+print("Rows missing region but have a quantity:",
+      df.loc[df["Region"].isna() & df["Quantity Sold"].notna()].shape[0])
+
+# Calculate revenue
+# Multiply unit price by quantity sold to get total revenue for each row.
+df["Revenue"] = df["Unit Price Clean"] * df["Quantity Sold"]
+
+print(df[["Unit Price Clean", "Quantity Sold", "Revenue"]].head())
+
+print("Missing revenue values:", df["Revenue"].isna().sum())
+
+# Look at rows where quantity and revenue are missing
+print(df[df["Quantity Sold"].isna()][
+    ["Order Date", "Product Category", "Region", "Unit Price Clean", "Quantity Sold", "Revenue"]
+].head(10))
+
+# Check which categories and regions have missing quantities
+print("Missing quantities by category:")
+print(df.loc[df["Quantity Sold"].isna(), "Product Category"].value_counts())
+
+print("Missing quantities by region:")
+print(df.loc[df["Quantity Sold"].isna(), "Region"].value_counts())
+
+# Convert Order Date to datetime
+df["Order Date"] = pd.to_datetime(
+    df["Order Date"],
+    format="mixed",
+    errors="coerce"
+)
+
+print("Missing or invalid dates after conversion:", df["Order Date"].isna().sum())
+
+# Reload the original dates so we can inspect their original text
+original_dates = pd.read_csv("data/capstone_retail.csv")
+
+dates_check = pd.to_datetime(
+    original_dates["Order Date"],
+    format="mixed",
+    errors="coerce"
+)
+
+print("Original blank dates:", original_dates["Order Date"].isna().sum())
+print("Nonblank dates that could not be converted:")
+print(
+    original_dates.loc[
+        dates_check.isna() & original_dates["Order Date"].notna(),
+        "Order Date"
+    ].value_counts()
+)
+
+print("Missing regions:", df["Region"].isna().sum())
+
+print("Missing customer segments:", df["Customer Segment"].isna().sum())
+
+# Final missing-value check after cleaning
+print("Missing values in each column:")
+print(df.isna().sum())
