@@ -38,32 +38,6 @@ print(df["Product Category"].value_counts())
 # I can see how many values there in this column and can include the ones that are missing.
 print(df["Region"].value_counts(dropna=False))
 
-# Need to convert dates into actual dates.
-dates_check = pd.to_datetime(df["Order Date"], errors="coerce")
-
-# Find the missing dates.
-print("Missing dates in original data:", df["Order Date"].isna().sum())
-
-# Which dates are missing or can not be converted into a date.
-print("Missing or invalid dates:", dates_check.isna().sum())
-
-#Find which dates can not be converted and how many of each of those dates there are.
-print(df.loc[dates_check.isna() & df["Order Date"].notna(), "Order Date"].value_counts())
-
-dates_mixed_check = pd.to_datetime(
-    df["Order Date"],
-    format="mixed",
-    errors="coerce"
-)
-
-print("Missing or invalid dates with mixed formats:", dates_mixed_check.isna().sum())
-
-print(
-    df.loc[
-        dates_mixed_check.isna() & df["Order Date"].notna(),
-        "Order Date"
-    ].value_counts()
-)
 
 print(df["Unit Price"].head())
 
@@ -78,53 +52,6 @@ unusual_prices = df.loc[
 
 print(unusual_prices.value_counts())
 
-print(df.loc[df["Quantity Sold"] == 9999, ["Quantity Sold", "Product Category", "Region"]])
-
-print("Zero quantities:", (df["Quantity Sold"] == 0).sum())
-print("Negative quantities:", (df["Quantity Sold"] < 0).sum())
-print("Missing quantities:", df["Quantity Sold"].isna().sum())
-
-print("Exact duplicate rows:", df.duplicated().sum())
-
-print(df[df.duplicated(keep=False)].head(10))
-
-# Clean Unit Price
-# Remove dollar signs and convert prices to numbers for calculations.
-df["Unit Price Clean"] = df["Unit Price"].str.replace("$", "", regex=False)
-df["Unit Price Clean"] = pd.to_numeric(df["Unit Price Clean"], errors="coerce")
-
-print(df["Unit Price Clean"].head())
-print(df["Unit Price Clean"].describe())
-
-print("Negative prices:", (df["Unit Price Clean"] < 0).sum())
-
-print(
-    df.loc[df["Unit Price Clean"] < 0, ["Unit Price", "Unit Price Clean"]]
-    .head(10)
-)
-
-print(
-    df.loc[df["Unit Price Clean"] < 0].head(10)
-)
-
-# Found 144 negative unit prices.
-# They appear across multiple categories and regions; the dataset does not
-# clearly identify whether they are returns or errors, so they need review.
-
-print(
-    df.loc[df["Unit Price Clean"] < 0, "Product Category"].value_counts()
-)
-
-# Found 144 negative unit prices across all product categories.
-# Furniture had the most (53), but the dataset does not identify these
-# as returns or errors, so their meaning is uncertain.
-
-print(
-    df.loc[
-        df["Unit Price Clean"].isna() & df["Unit Price"].notna(),
-        "Unit Price"
-    ].value_counts()
-)
 
 # Clean Unit Price
 # Remove dollar signs and commas so prices can be converted to numbers.
@@ -204,36 +131,25 @@ print(df.loc[df["Quantity Sold"].isna(), "Product Category"].value_counts())
 print("Missing quantities by region:")
 print(df.loc[df["Quantity Sold"].isna(), "Region"].value_counts())
 
-# Convert Order Date to datetime
-df["Order Date"] = pd.to_datetime(
+# Convert Order Date to datetime so sales can be analyzed over time.
+# Use mixed formats because the dates are not all written the same way.
+dates_check = pd.to_datetime(
     df["Order Date"],
     format="mixed",
     errors="coerce"
 )
 
-print("Missing or invalid dates after conversion:", df["Order Date"].isna().sum())
+print("Original blank dates:", df["Order Date"].isna().sum())
 
-# Reload the original dates so we can inspect their original text
-original_dates = pd.read_csv("data/capstone_retail.csv")
-
-dates_check = pd.to_datetime(
-    original_dates["Order Date"],
-    format="mixed",
-    errors="coerce"
-)
-
-print("Original blank dates:", original_dates["Order Date"].isna().sum())
 print("Nonblank dates that could not be converted:")
-print(
-    original_dates.loc[
-        dates_check.isna() & original_dates["Order Date"].notna(),
-        "Order Date"
-    ].value_counts()
-)
+print(df.loc[
+    dates_check.isna() & df["Order Date"].notna(),
+    "Order Date"
+].value_counts())
 
-print("Missing regions:", df["Region"].isna().sum())
+df["Order Date"] = dates_check
 
-print("Missing customer segments:", df["Customer Segment"].isna().sum())
+print("Missing or invalid dates after conversion:", df["Order Date"].isna().sum())
 
 # Final missing-value check after cleaning
 print("Missing values in each column:")
