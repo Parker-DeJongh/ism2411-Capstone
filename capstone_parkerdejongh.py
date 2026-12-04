@@ -305,3 +305,11 @@ plt.show()
 # per order at 8.70 units, while Furniture had the lowest
 # at 1.86 units. Although Electronics generated the most revenue,
 # it had the second-lowest average quantity sold, which is intersting.
+
+# --- 8. SAVE CLEAN DATA ---
+
+#This saves the cleaned dataset to a new CSV file for future use.
+print("Capstone completion:")
+df.to_csv("data/clean_data.csv", index=False)
+print("Capstone complete. Clean data saved to data/clean_data.csv")
+print("Final dataset shape:", df.shape)
