@@ -3,6 +3,7 @@ Capstone Project for ISM2411 taking dirty data, cleaning it, and answering three
 
 Video Presentation Link:
 
+https://youtu.be/ojNCPd604pY
 
 ## How to Run
 
