@@ -8,7 +8,9 @@ Business Questions:
 2.) How do the sale revenues change throughout the year, and which months perform above or below the monthly average?
 3.) Which product categories have the highest average quantity sold per order?
 
-Ai Disclosure:
+Ai Disclosure: I used ChatGPT to help me understand why my cleaning codes were not working. It also helped me understand 
+how to read the Terminal. It also gave me pointers on how to organize my code better so I would not have so many redundant 
+codes. It also helped me understand what each code does so I could make a good description of each part of my work.
 '''
 
 import pandas as pd
