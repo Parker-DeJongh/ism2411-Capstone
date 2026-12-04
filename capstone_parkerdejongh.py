@@ -5,7 +5,7 @@ Date: 12/6/2026
 
 Business Questions:
 1.) Which product categories generate the most revenue, and does this differ across the four different regions?
-2.) How do the sale revenues change throughout the year, and which months preform above or below the monthly average?
+2.) How do the sale revenues change throughout the year, and which months perform above or below the monthly average?
 3.) Which product categories have the highest average quantity sold per order?
 
 Ai Disclosure:
@@ -36,71 +36,71 @@ print(df.describe())
 
 # --- 2. CLEAN ---
 
-# Standardize column names to lowercase and replace spaces with
-# underscores to make the column names easier to work with.
+# This standardizes column names to lowercase and replace spaces with
+# underscores to make the column names easier to handle.
 df.columns = df.columns.str.lower().str.replace(" ", "_")
 
-# Convert order_date to datetime so revenue can be analyzed over time.
-# Use mixed formats because the dates are not all written the same way.
+# This converts order_date to datetime so revenue is able to be analyzed over time.
+# Since the dates are not ordered in all the same way I used the mix format.
 df["order_date"] = pd.to_datetime(
     df["order_date"], format="mixed", errors="coerce"
 )
 
-# Remove rows with missing or invalid dates because we cannot
-# determine when these sales occurred.
+# This removes rows with missing or invalid dates because I cannot
+# determine when these sales occurred so I do not want to use these sales for the final analysis.
 print("Missing or invalid dates:", df["order_date"].isna().sum())
 df = df.dropna(subset=["order_date"])
 
-# Remove dollar signs and commas from unit_price so the values
+# This removes dollar signs and commas from unit_price so the values
 # can be converted to numbers and used in calculations.
 df["unit_price"] = df["unit_price"].str.replace("$", "", regex=False)
 df["unit_price"] = df["unit_price"].str.replace(",", "", regex=False)
 df["unit_price"] = pd.to_numeric(df["unit_price"], errors="coerce")
 
-# Remove missing unit prices because revenue cannot be calculated
-# without knowing the price of the product.
+# This removes missing unit prices because I cannot calculate revenue
+# without knowing the price of the certain product.
 df = df.dropna(subset=["unit_price"])
 
-# Remove negative unit prices because they represent potential returns.
-# My business questions focus on regular sales rather than returns.
+# This removes negative unit prices as they represent returns.
+# Since none of my business questions focus on returns I am going to drop these to just keep regular sales.
 print("Negative prices:", (df["unit_price"] < 0).sum())
 df = df[df["unit_price"] >= 0].copy()
 
-# Remove quantities of 9999 because they are far above the typical
-# quantity sold and appear to be placeholder values.
-# Keeping these values could significantly distort revenue and averages.
+# This removes quantities of 9999 because they are far above the typical
+# quantity sold and appear to be a placeholder value.
+# Keeping these outliers will make our revenue and averages not accurate.
 print("Quantity outliers:", (df["quantity_sold"] == 9999).sum())
 df = df[df["quantity_sold"] != 9999].copy()
 
-# Standardize capitalization and remove extra spaces so the same
-# product categories are grouped together.
+# This standardizes capitalization and removes extra spaces so the same
+# product categories can be grouped together.
 df["product_category"] = df["product_category"].str.strip().str.title()
 
-# Correct the misspelled product categories identified during inspection.
+# This corrects the misspelled product categories identified during my inspection.
 df["product_category"] = df["product_category"].replace({
     "Electronix": "Electronics",
     "Furnitu Re": "Furniture"
 })
 
-# Remove duplicate rows to avoid counting identical records more than once.
-# Without an order ID, identical legitimate purchases cannot be distinguished.
+# This removes duplicate rows to avoid counting identical records more than once.
+# Since there are no order IDs, I can not distinguish identical legitimate purchases.
 print("Duplicate rows:", df.duplicated().sum())
 df = df.drop_duplicates().copy()
 
-# Fill missing quantities with the median because the median represents
-# a typical quantity sold and allows us to keep these records.
+# This fills missing quantities with the median because the median represents
+# a typical quantity sold and allows me to keep these records and use them towards my final analysis.
 print("Missing quantities:", df["quantity_sold"].isna().sum())
 median_quantity = df["quantity_sold"].median()
 df["quantity_sold"] = df["quantity_sold"].fillna(median_quantity)
 
-# Replace missing regions with Unknown so these sales can still be
-# included in overall revenue without assigning them to an incorrect region.
+# This replaces missing regions with Unknown so I can still use theses sales
+# and include them in my overall revenue calculations.
 df["region"] = df["region"].fillna("Unknown")
 
-# Keep quantities of zero because they may represent cancelled orders
-# and do not contribute to total revenue.
+# I am goint to keep the quantities of zero because they may represent cancelled orders
+# and do not contribute to the total revenue.
 
-# Check the final shape and missing values after cleaning.
+# THis checks the final shape and missing values after I cleaned the data and filled in missing values.
 print("Clean shape:", df.shape)
 
 print("Missing values after cleaning:")
@@ -113,3 +113,35 @@ print("Regions after cleaning:")
 print(df["region"].value_counts())
 
 print("Median quantity used:", median_quantity)
+
+# --- 3. DERIVED COLUMNS ---
+
+# This is the calculation for the revenue for each order line by multiplying
+# the unit price by the quantity sold.
+df["revenue"] = df["unit_price"] * df["quantity_sold"]
+
+# This extracts the month from the order date so I can compare
+# the revenue generated throughout the year.
+df["month"] = df["order_date"].dt.month
+
+# This extracts the quarter from the order date so I can
+# analyze sales by quarter.
+df["quarter"] = df["order_date"].dt.quarter
+
+# This checks that the three new columns were created correctly, and lets me see them.
+print("Derived columns:")
+print(df[["unit_price", "quantity_sold", "revenue", "month", "quarter"]].head())
+
+print("Shape after adding the derived columns:", df.shape)
+
+# --- 4. DESCRIPTIVE SUMMARY ---
+
+# This provides summary statistics for the cleaned dataset
+# so I can understand the distribution of the numeric values.
+print("Descriptive stats (clean):")
+print(df.describe())
+
+# This calculates the total revenue generated by each region
+# and sorts the regions from highest to lowest revenue.
+print("Revenue by region:")
+print(df.groupby("region")["revenue"].sum().sort_values(ascending=False))
