@@ -1,11 +1,28 @@
+'''
+ISM2411 Capstone - Retail Store Sales Analysis
+Author: Parker DeJongh
+Date: 12/6/2026
+
+Business Questions:
+1.) Which product categories generate the most revenue, and does this differ across the four different regions?
+2.) How do the sale revenues change throughout the year, and which months preform above or below the monthly average?
+3.) Which product categories have the highest average quantity sold per order?
+
+Ai Disclosure:
+'''
+
 import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+#--- 1. Load ---
 
 df = pd.read_csv("data/capstone_retail.csv")
-# print(df.shape)
-# print(df.head())
-# df.info()
-# print(df.isnull().sum())
-# print(df.describe())
+print(df.shape)
+print(df.head())
+df.info()
+print(df.isnull().sum())
+print(df.describe())
 
 # Dirty Data Observations
 # The dataset has 5,000 rows and 6 columns.
@@ -17,140 +34,82 @@ df = pd.read_csv("data/capstone_retail.csv")
 # Order Date is being stored as a text, needs to be converted to a datetime data type.
 # Quantity Sold ranges from 0 to 9999. This max seems to be an outlier and should get looked at.
 
-#This shows me a count of all the different values in the product category column.
-print(df["Product Category"].value_counts())
+# --- 2. CLEAN ---
 
-#This gets rid of spaces and make all the capitilization the same. I can group most of the values together and see which ones are mispelled.
-df["Product Category"] = df["Product Category"].str.strip().str.title()
+# Standardize column names to lowercase and replace spaces with
+# underscores to make the column names easier to work with.
+df.columns = df.columns.str.lower().str.replace(" ", "_")
 
-# I can see which values are mispelled now.
-print(df["Product Category"].value_counts())
+# Convert order_date to datetime so revenue can be analyzed over time.
+# Use mixed formats because the dates are not all written the same way.
+df["order_date"] = pd.to_datetime(
+    df["order_date"], format="mixed", errors="coerce"
+)
 
-# I can replace the mispelled values with the correct ones.
-df["Product Category"] = df["Product Category"].replace({
+# Remove rows with missing or invalid dates because we cannot
+# determine when these sales occurred.
+print("Missing or invalid dates:", df["order_date"].isna().sum())
+df = df.dropna(subset=["order_date"])
+
+# Remove dollar signs and commas from unit_price so the values
+# can be converted to numbers and used in calculations.
+df["unit_price"] = df["unit_price"].str.replace("$", "", regex=False)
+df["unit_price"] = df["unit_price"].str.replace(",", "", regex=False)
+df["unit_price"] = pd.to_numeric(df["unit_price"], errors="coerce")
+
+# Remove missing unit prices because revenue cannot be calculated
+# without knowing the price of the product.
+df = df.dropna(subset=["unit_price"])
+
+# Remove negative unit prices because they represent potential returns.
+# My business questions focus on regular sales rather than returns.
+print("Negative prices:", (df["unit_price"] < 0).sum())
+df = df[df["unit_price"] >= 0].copy()
+
+# Remove quantities of 9999 because they are far above the typical
+# quantity sold and appear to be placeholder values.
+# Keeping these values could significantly distort revenue and averages.
+print("Quantity outliers:", (df["quantity_sold"] == 9999).sum())
+df = df[df["quantity_sold"] != 9999].copy()
+
+# Standardize capitalization and remove extra spaces so the same
+# product categories are grouped together.
+df["product_category"] = df["product_category"].str.strip().str.title()
+
+# Correct the misspelled product categories identified during inspection.
+df["product_category"] = df["product_category"].replace({
     "Electronix": "Electronics",
     "Furnitu Re": "Furniture"
 })
 
-# I can see that all the values are now correct.
-print(df["Product Category"].value_counts())
-
-# I can see how many values there in this column and can include the ones that are missing.
-print(df["Region"].value_counts(dropna=False))
-
-
-print(df["Unit Price"].head())
-
-print(df["Unit Price"].value_counts().head(15))
-
-print(df["Unit Price"].str.contains(r"[^$0-9,.]", na=False).sum())
-
-unusual_prices = df.loc[
-     df["Unit Price"].str.contains(r"[^$0-9,.]", na=False),
- "Unit Price"
-]
-
-print(unusual_prices.value_counts())
-
-
-# Clean Unit Price
-# Remove dollar signs and commas so prices can be converted to numbers.
-df["Unit Price Clean"] = df["Unit Price"].str.replace("$", "", regex=False)
-df["Unit Price Clean"] = df["Unit Price Clean"].str.replace(",", "", regex=False)
-df["Unit Price Clean"] = pd.to_numeric(df["Unit Price Clean"], errors="coerce")
-
-print(df["Unit Price Clean"].describe())
-print("Prices still missing:", df["Unit Price Clean"].isna().sum())
-
-print("Negative prices:", (df["Unit Price Clean"] < 0).sum())
-
-# All 5,000 unit prices converted to numbers after removing dollar signs and commas.
-# Found 148 negative prices across multiple product categories.
-# Their meaning is unclear, so they need review before deciding how to handle them.
-
-print(df["Quantity Sold"].describe())
-print("Quantities equal to 9999:", (df["Quantity Sold"] == 9999).sum())
-print("Zero quantities:", (df["Quantity Sold"] == 0).sum())
-print("Negative quantities:", (df["Quantity Sold"] < 0).sum())
-print("Missing quantities:", df["Quantity Sold"].isna().sum())
-
-print(df.loc[df["Quantity Sold"] == 9999])
-
-# Found 3 rows with Quantity Sold = 9999.
-# This is far above the typical quantity (median 2), so it appears to be an
-# unusual value that needs review before analysis.
-
-print(df.loc[df["Quantity Sold"] == 0])
-
-# Found 24 rows with Quantity Sold = 0.
-# Their meaning is unclear; they may be incomplete or cancelled orders,
-# so review before deciding whether to include them in sales calculations.
-
-print("Exact duplicate rows:", df.duplicated().sum())
-print(df[df.duplicated(keep=False)].head(10))
-
-# Found 40 exact duplicate rows.
-# Removed exact duplicates to avoid counting identical records more than once.
+# Remove duplicate rows to avoid counting identical records more than once.
 # Without an order ID, identical legitimate purchases cannot be distinguished.
+print("Duplicate rows:", df.duplicated().sum())
+df = df.drop_duplicates().copy()
 
-df = df.drop_duplicates()
+# Fill missing quantities with the median because the median represents
+# a typical quantity sold and allows us to keep these records.
+print("Missing quantities:", df["quantity_sold"].isna().sum())
+median_quantity = df["quantity_sold"].median()
+df["quantity_sold"] = df["quantity_sold"].fillna(median_quantity)
 
-# Check the data after removing duplicates.
-print("Rows after removing duplicates:", len(df))
+# Replace missing regions with Unknown so these sales can still be
+# included in overall revenue without assigning them to an incorrect region.
+df["region"] = df["region"].fillna("Unknown")
 
-print("Missing values after removing duplicates:")
+# Keep quantities of zero because they may represent cancelled orders
+# and do not contribute to total revenue.
+
+# Check the final shape and missing values after cleaning.
+print("Clean shape:", df.shape)
+
+print("Missing values after cleaning:")
 print(df.isnull().sum())
 
-# Check how missing values overlap.
-print("Rows missing both region and quantity:",
-      df["Region"].isna().mul(df["Quantity Sold"].isna()).sum())
+print("Product categories after cleaning:")
+print(df["product_category"].value_counts())
 
-print("Rows missing quantity but have a region:",
-      df.loc[df["Quantity Sold"].isna() & df["Region"].notna()].shape[0])
+print("Regions after cleaning:")
+print(df["region"].value_counts())
 
-print("Rows missing region but have a quantity:",
-      df.loc[df["Region"].isna() & df["Quantity Sold"].notna()].shape[0])
-
-# Calculate revenue
-# Multiply unit price by quantity sold to get total revenue for each row.
-df["Revenue"] = df["Unit Price Clean"] * df["Quantity Sold"]
-
-print(df[["Unit Price Clean", "Quantity Sold", "Revenue"]].head())
-
-print("Missing revenue values:", df["Revenue"].isna().sum())
-
-# Look at rows where quantity and revenue are missing
-print(df[df["Quantity Sold"].isna()][
-    ["Order Date", "Product Category", "Region", "Unit Price Clean", "Quantity Sold", "Revenue"]
-].head(10))
-
-# Check which categories and regions have missing quantities
-print("Missing quantities by category:")
-print(df.loc[df["Quantity Sold"].isna(), "Product Category"].value_counts())
-
-print("Missing quantities by region:")
-print(df.loc[df["Quantity Sold"].isna(), "Region"].value_counts())
-
-# Convert Order Date to datetime so sales can be analyzed over time.
-# Use mixed formats because the dates are not all written the same way.
-dates_check = pd.to_datetime(
-    df["Order Date"],
-    format="mixed",
-    errors="coerce"
-)
-
-print("Original blank dates:", df["Order Date"].isna().sum())
-
-print("Nonblank dates that could not be converted:")
-print(df.loc[
-    dates_check.isna() & df["Order Date"].notna(),
-    "Order Date"
-].value_counts())
-
-df["Order Date"] = dates_check
-
-print("Missing or invalid dates after conversion:", df["Order Date"].isna().sum())
-
-# Final missing-value check after cleaning
-print("Missing values in each column:")
-print(df.isna().sum())
+print("Median quantity used:", median_quantity)
