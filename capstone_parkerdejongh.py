@@ -243,7 +243,7 @@ print(monthly_revenue.loc[monthly_revenue["revenue"].idxmin()])
 plt.figure(figsize=(12, 6))
 
 plt.plot(monthly_revenue["month"], monthly_revenue["revenue"],
-         marker="o", linewidth=2, color="#4682B4",
+         marker="o", linewidth=2, color="#003366",
          label="Monthly Revenue")
 
 # I need to add a horizontal line representing the average monthly revenue for comparison.
@@ -264,3 +264,44 @@ plt.savefig("charts/monthly_revenue.png", dpi=300)
 plt.show()
 
 # Finding:
+# The sales revenue generally increased throughout the year,
+# with January having the lowest revenue at $123,576.64 and
+# December having the highest revenue at $216,243.15.
+# June, August, October, November, and December all performed
+# above the average monthly revenue of $168,926.53.
+
+# --- 7. BUSINESS QUESTION 3 ---
+
+# Which product categories have the highest average
+# quantity sold per order line?
+
+# This calculates the average quantity sold by product category.
+average_quantity = df.groupby("product_category")["quantity_sold"].mean().reset_index()
+
+# Sort from highest to lowest average quantity
+average_quantity = average_quantity.sort_values("quantity_sold", ascending=False)
+
+print("Business Question 3:")
+print("Average Quantity Sold by Product Category:")
+print(average_quantity)
+
+# This creates a bar graph comparing average quantities.
+plt.figure(figsize=(12, 6))
+
+plt.bar(average_quantity["product_category"],
+        average_quantity["quantity_sold"],
+        color="#003366")
+
+plt.title("Average Quantity Sold by Product Category")
+plt.xlabel("Product Category")
+plt.ylabel("Average Quantity Sold per Order Line")
+plt.xticks(rotation=45, ha="right")
+plt.tight_layout()
+plt.savefig("charts/average_quantity_by_category.png", dpi=300)
+plt.show()
+
+# Finding: 
+# Office Supplies had the highest average quantity sold
+# per order at 8.70 units, while Furniture had the lowest
+# at 1.86 units. Although Electronics generated the most revenue,
+# it had the second-lowest average quantity sold, which is intersting.
